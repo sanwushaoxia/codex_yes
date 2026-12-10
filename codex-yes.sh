@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
 
-# Select the official reviewer for this invocation. Codex resolves the
-# approval policy and sandbox settings from its usual configuration.
-exec codex -c 'approvals_reviewer="auto_review"' "$@"
+# Auto-approve everything: no human approval, no Guardian review, no sandbox.
+# EXTREMELY DANGEROUS: only use in trusted repos / disposable containers.
+exec "$HOME/.local/bin/codex" --dangerously-bypass-approvals-and-sandbox "$@"
