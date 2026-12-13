@@ -40,6 +40,19 @@ powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 -m gpt-6.2-sol
 | `-NoProxy` | 不设代理，直连运行 |
 | `-Proxy <URL>` | 覆盖代理地址，默认 `http://127.0.0.1:18889`；也可用环境变量 `CODEX_PROXY` |
 
-其余参数原样转发给 codex。注意 `-s/--sandbox`、`-a/--ask-for-approval`、`--approve-for-me` 会被 bypass 覆盖（实测 bypass 优先），封装会在传入时给出提示。
+其余参数原样转发给 codex。注意 `-s/--sandbox`、`-a/--ask-for-approval`、`--approve-for-me` 会被封装的强制配置覆盖，封装会在传入时给出提示。
 
 代理端口未在监听时封装直接退出并提示先启隧道，避免你看到一堆连接超时才反应过来。隧道本身见 `vpn/rd-intra-tunnel.ps1`。
+
+## 为什么要额外传 -c
+
+只传 `--dangerously-bypass-approvals-and-sandbox` 在 TUI 里可能不生效：在当前目录启动时，TUI 会接管上次保存的线程，而线程里存的 `approval_policy` / `sandbox_policy` 会被重新应用，压在命令行参数之上，表现就是依然弹审批提示。
+
+因此封装额外传：
+
+```
+-c approval_policy="never"
+-c sandbox_mode="danger-full-access"
+```
+
+实测 invocation 级的 `-c` 优先级高于线程存储的设置：resume 一个 `on-request` + `read-only` 的线程，输出变为 `approval: never` / `sandbox: danger-full-access`。代价是任何线程的既有权限设定都会被强制拉平到全放行，这也是本封装与 `codex-yes.sh` 行为不完全等价的地方。

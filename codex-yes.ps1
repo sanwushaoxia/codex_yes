@@ -38,10 +38,21 @@ function Fail($m) { Write-Host "[x] $m" -ForegroundColor Red; exit 1 }
 function Warn($m) { Write-Host "[!] $m" -ForegroundColor Yellow }
 
 $bypass = '--dangerously-bypass-approvals-and-sandbox'
+
+# The flag alone is not enough: when the TUI attaches to a thread saved in this
+# directory, that thread's stored approval_policy/sandbox_policy are re-applied
+# on top of it, so the approval prompt comes back. Explicit -c overrides win over
+# the stored thread settings (verified: resuming an on-request thread reports
+# approval: never / sandbox: danger-full-access).
+$forced = @(
+  '-c', 'approval_policy="never"',
+  '-c', 'sandbox_mode="danger-full-access"'
+)
+
 $shadowed = @('-a', '--ask-for-approval', '-s', '--sandbox', '--approve-for-me', '--dangerously-bypass-approvals-and-sandbox')
 foreach ($a in $CodexArgs) {
   if ($shadowed -contains $a) {
-    Warn "$a is overridden by $bypass (bypass wins on this codex build)"
+    Warn "$a is overridden by the forced approval/sandbox config (bypass wins on this codex build)"
   }
 }
 
@@ -74,5 +85,5 @@ if (-not $codex) {
 }
 if (-not $codex) { Fail 'codex not found, run tools\install-codex.ps1 first' }
 
-& $codex $bypass @CodexArgs
+& $codex $bypass @forced @CodexArgs
 exit $LASTEXITCODE
