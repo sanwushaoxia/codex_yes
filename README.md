@@ -2,9 +2,8 @@
 
 在目标项目目录运行启动器即可启动 Codex。启动器会传入 `--dangerously-bypass-approvals-and-sandbox`：
 
-- 不再有任何人工审批提示
-- 不启用 Guardian / Auto-review 审查
-- 不启用沙箱（文件系统与网络均不受限）
+- 命令审批策略为 `never`，无需人工批准命令
+- 文件系统与网络使用 Full Access
 
 **极其危险**，只在受信仓库或一次性容器里使用。需要审查而不想被频繁打断时，用 `codex --approve-for-me`（Auto-review）而不是这个启动器，参见 [Codex Auto-review 文档](https://learn.chatgpt.com/docs/sandboxing/auto-review)。
 
@@ -12,15 +11,20 @@
 
 ```sh
 sh codex-yes.sh
+sh codex-yes.sh --
 sh codex-yes.sh '运行项目测试并总结结果'
-sh codex-yes.sh resume --last
+sh codex-yes.sh resume SESSION_ID
 ```
 
-脚本要求 `codex` 位于 `$HOME/.local/bin/codex`，否则改脚本里的 `exec` 行。
+无参数启动会自动恢复当前目录最近的会话。没有可恢复的会话时，Codex 会开启新会话。想直接开启新会话时，传入 `--` 或初始提示词。
+
+本地启动时脚本使用 `--no-daemon`，让启动和恢复会话时的权限设置由本次 Codex 进程应用。会话内的 `/resume` 会沿用目标会话保存的权限。如果旧会话使用手动审批，请退出后重新运行脚本。可在 `/status` 的 Configuration 页确认权限为 Full Access。
+
+脚本默认调用 `$HOME/.local/bin/codex`。安装路径不同时，可以修改脚本里的 `codex` 变量。
 
 ## Windows
 
-`codex-yes.ps1` 是等价封装，另外因为办公网直连 OpenAI 被丢包，默认把出站流量接入内网隧道的代理链：
+`codex-yes.ps1` 同样传入免审批参数，另外因为办公网直连 OpenAI 被丢包，默认把出站流量接入内网隧道的代理链：
 
 ```
 codex -> HTTP 127.0.0.1:18889 -> SOCKS5 127.0.0.1:1080 -> 隧道
