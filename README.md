@@ -16,9 +16,9 @@ sh codex-yes.sh '运行项目测试并总结结果'
 sh codex-yes.sh resume SESSION_ID
 ```
 
-无参数启动会自动恢复当前目录最近的会话。没有可恢复的会话时，Codex 会开启新会话。想直接开启新会话时，传入 `--` 或初始提示词。
+无参数启动会执行 `resume --last`，默认只查找当前目录最近的交互式会话。没有匹配时，Codex 会开启新会话。要继续由 `codex exec` 创建的会话，可指定 `resume SESSION_ID`，或用 `resume --last --include-non-interactive` 将非交互式会话纳入查找范围。想直接开启新会话时，传入 `--` 或初始提示词。
 
-本地启动时脚本使用 `--no-daemon`，让启动和恢复会话时的权限设置由本次 Codex 进程应用。会话内的 `/resume` 会沿用目标会话保存的权限。如果旧会话使用手动审批，请退出后重新运行脚本。可在 `/status` 的 Configuration 页确认权限为 Full Access。
+本地启动时脚本使用 `--no-daemon`，避免复用共享服务中已加载的会话。**在此进程内用 `/resume` 切换到旧会话，也会覆盖它原有的审批和沙箱限制。** 需要保留限制时，请使用普通 `codex`。连接 `--remote` 时，脚本不追加本地服务选项和下面的两项配置覆盖。
 
 脚本默认调用 `$HOME/.local/bin/codex`。安装路径不同时，可以修改脚本里的 `codex` 变量。
 
@@ -50,13 +50,13 @@ powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 -m gpt-6.2-sol
 
 ## 为什么要额外传 -c
 
-只传 `--dangerously-bypass-approvals-and-sandbox` 在 TUI 里可能不生效：在当前目录启动时，TUI 会接管上次保存的线程，而线程里存的 `approval_policy` / `sandbox_policy` 会被重新应用，压在命令行参数之上，表现就是依然弹审批提示。
+审批策略和网络权限彼此独立。`approval_policy=never` 表示执行受阻时不会请求审批。`workspace-write` 沙箱默认限制网络，因此可能同时出现 `network_access=restricted` 和 `approval_policy=never`。
 
-因此封装额外传：
+在 Codex CLI 0.179.0 上实测，仅传 `--dangerously-bypass-approvals-and-sandbox` 时，从命令行指定 `resume SESSION_ID` 可以获得完整访问，但进入界面后用 `/resume` 切换会话会沿用目标会话保存的限制。因此两个启动器在本地启动时都额外传入以下配置。
 
 ```
 -c approval_policy="never"
 -c sandbox_mode="danger-full-access"
 ```
 
-实测 invocation 级的 `-c` 优先级高于线程存储的设置：resume 一个 `on-request` + `read-only` 的线程，输出变为 `approval: never` / `sandbox: danger-full-access`。代价是任何线程的既有权限设定都会被强制拉平到全放行，这也是本封装与 `codex-yes.sh` 行为不完全等价的地方。
+更新脚本后，退出已经运行的旧进程，在目标项目目录重新运行 `sh /path/to/codex-yes.sh resume SESSION_ID`。用 `/status` 查看 Configuration 页，确认权限为 Full Access 或 YOLO mode。完整访问会解除 Codex 的文件系统和网络沙箱限制，主机自身的网络策略仍然有效。
