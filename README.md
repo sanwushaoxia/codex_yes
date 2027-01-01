@@ -46,17 +46,21 @@ powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 -m gpt-6.2-sol
 
 其余参数原样转发给 codex。注意 `-s/--sandbox`、`-a/--ask-for-approval`、`--approve-for-me` 会被封装的强制配置覆盖，封装会在传入时给出提示。
 
-代理端口未在监听时封装直接退出并提示先启隧道，避免你看到一堆连接超时才反应过来。隧道本身见 `vpn/rd-intra-tunnel.ps1`。
+默认代理下启动本地交互界面时，启动器检查 1080 和 18889。缺少监听时会触发已有的 `RustDesk-Intranet-Tunnel` 计划任务，每次最多等待 45 秒。请保持本套件的 PAC 已启用。
 
-## 为什么要额外传 -c
+使用原生 codex.exe 时，启动器会先通过独立的 app-server 调用只读 `account/read`，每次最多等待 15 秒。路由超时或连接失败时分别等 2 秒、4 秒再试，总共最多 3 次。预检会增加启动时间，正式界面仍会自行读取账户。不会重放提示词或命令。`exec`、自定义代理、直连和远程会话不触发上述修复。
+
+## 为什么要额外传 -c 和 --no-daemon
+
+Windows 启动器在本地交互模式下添加 `--no-daemon`，避免复用已加载会话的共享服务。`exec` 等非交互子命令不添加此选项。
 
 审批策略和网络权限彼此独立。`approval_policy=never` 表示执行受阻时不会请求审批。`workspace-write` 沙箱默认限制网络，因此可能同时出现 `network_access=restricted` 和 `approval_policy=never`。
 
 在 Codex CLI 0.179.0 上实测，仅传 `--dangerously-bypass-approvals-and-sandbox` 时，从命令行指定 `resume SESSION_ID` 可以获得完整访问，但进入界面后用 `/resume` 切换会话会沿用目标会话保存的限制。因此两个启动器在本地启动时都额外传入以下配置。
 
 ```
--c approval_policy="never"
--c sandbox_mode="danger-full-access"
+-c approval_policy=never
+-c sandbox_mode=danger-full-access
 ```
 
 更新脚本后，退出已经运行的旧进程，在目标项目目录重新运行 `sh /path/to/codex-yes.sh resume SESSION_ID`。用 `/status` 查看 Configuration 页，确认权限为 Full Access 或 YOLO mode。完整访问会解除 Codex 的文件系统和网络沙箱限制，主机自身的网络策略仍然有效。
