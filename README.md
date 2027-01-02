@@ -32,10 +32,15 @@ codex -> HTTP 127.0.0.1:18889 -> SOCKS5 127.0.0.1:1080 -> 隧道
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1
+powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 --
 powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 exec "运行项目测试并总结结果"
-powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 resume --last
+powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 resume SESSION_ID
 powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 -m gpt-6.2-sol
 ```
+
+无参数启动执行 `resume --last`，与 Linux 版一致：当前目录有交互式历史时接着最近一次对话，没有匹配时 Codex 直接开启新会话。想强制新会话时传 `--`，或直接给初始提示词。要继续 `codex exec` 创建的会话，用 `resume SESSION_ID` 或 `resume --last --include-non-interactive`。
+
+`resume --last` 只按当前目录过滤。在别的目录启动会看不到这里的会话，`--all` 可解除目录过滤。
 
 封装自有的两个参数：
 

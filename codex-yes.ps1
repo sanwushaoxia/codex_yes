@@ -10,10 +10,13 @@
 
   Usage:
     powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1
+    powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 -- "fresh topic"
     powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 exec "run the tests"
-    powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 resume --last
     powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 -NoProxy -m gpt-6.2-sol
     powershell -ExecutionPolicy Bypass -File .\codex-yes.ps1 -Proxy socks5h://127.0.0.1:1080
+
+  No arguments resumes the newest session in this directory, and starts a new one
+  when none exists. Pass `--` to force a new session.
 
   Parameters:
     -NoProxy      skip proxy setup and run direct
@@ -38,6 +41,14 @@ function Fail($m) { Write-Host "[x] $m" -ForegroundColor Red; exit 1 }
 function Warn($m) { Write-Host "[!] $m" -ForegroundColor Yellow }
 
 $bypass = '--dangerously-bypass-approvals-and-sandbox'
+
+# With no arguments, attach to the newest session in this directory. codex
+# starts a blank session when no saved session matches the cwd filter, so this
+# covers both continuing an existing conversation and opening a new one.
+# Mirrors codex-yes.sh. Pass `--` to force a new session explicitly.
+if (-not $CodexArgs -or $CodexArgs.Count -eq 0) {
+  $CodexArgs = @('resume', '--last')
+}
 
 # The flag alone is not enough. TUI resume re-applies the thread's stored
 # approval_policy/sandbox_policy, and a shared app-server ignores overrides on an
