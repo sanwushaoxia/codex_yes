@@ -25,22 +25,32 @@
   Everything else is forwarded to codex unchanged.
   DANGEROUS: bypass mode disables approval prompts and sandboxing entirely.
 #>
-# PositionalBinding must be off: a ValueFromRemainingArguments parameter does not
-# claim a positional slot, so a bare subcommand such as "exec" would otherwise
-# bind to $Proxy instead of being forwarded to codex.
-[CmdletBinding(PositionalBinding = $false)]
-param(
-  [switch]$NoProxy,
-  [string]$Proxy = '',
-  [Parameter(ValueFromRemainingArguments = $true)][string[]]$CodexArgs
-)
-
 $ErrorActionPreference = 'Stop'
 
 function Fail($m) { Write-Host "[x] $m" -ForegroundColor Red; exit 1 }
 function Warn($m) { Write-Host "[!] $m" -ForegroundColor Yellow }
 
 $bypass = '--dangerously-bypass-approvals-and-sandbox'
+
+# Windows PowerShell 5.1 treats a literal -- passed via -File as an
+# ambiguous named parameter. Read raw arguments so Codex can receive it.
+$NoProxy = $false
+$Proxy = ''
+$forward = $false
+[string[]]$CodexArgs = @(
+  for ($i = 0; $i -lt $args.Count; $i++) {
+    $arg = $args[$i]
+    if ($arg -eq '--') { $forward = $true }
+    if (-not $forward -and $arg -eq '-NoProxy') { $NoProxy = $true; continue }
+    if (-not $forward -and $arg -eq '-Proxy') {
+      $i++
+      if ($i -ge $args.Count -or -not $args[$i]) { Fail '-Proxy requires a URL' }
+      $Proxy = $args[$i]
+      continue
+    }
+    $arg
+  }
+)
 
 # With no arguments, attach to the newest session in this directory. codex
 # starts a blank session when no saved session matches the cwd filter, so this
@@ -104,11 +114,13 @@ $codex = $null
 $vendorBin = Join-Path $env:APPDATA 'npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe'
 foreach ($p in @(
     $vendorBin,
-    (Join-Path $env:USERPROFILE '.local\bin\codex.exe'))) {
-  if (Test-Path $p) { $codex = $p; break }
+    (Join-Path $env:USERPROFILE '.local\bin\codex.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\codex\codex.exe'))) {
+  if (Test-Path -LiteralPath $p -PathType Leaf) { $codex = $p; break }
 }
 if (-not $codex) {
-  $cmd = Get-Command codex -ErrorAction SilentlyContinue
+  $cmd = Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue
+  if (-not $cmd) { $cmd = Get-Command codex -ErrorAction SilentlyContinue }
   if ($cmd) { $codex = $cmd.Source }
 }
 if (-not $codex) { Fail 'codex not found, run tools\install-codex.ps1 first' }

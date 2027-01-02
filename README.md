@@ -24,6 +24,8 @@ sh codex-yes.sh resume SESSION_ID
 
 ## Windows
 
+启动器依次查找 npm 包内的原生程序、`%USERPROFILE%\.local\bin\codex.exe`、`%LOCALAPPDATA%\Programs\codex\codex.exe` 和 PATH 中的 `codex.exe`，最后尝试 `codex` 命令。
+
 `codex-yes.ps1` 同样传入免审批参数，另外因为办公网直连 OpenAI 被丢包，默认把出站流量接入内网隧道的代理链：
 
 ```
